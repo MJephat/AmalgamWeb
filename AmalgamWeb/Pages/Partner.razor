@@ -1,0 +1,478 @@
+﻿@page "/partner"
+@using System.Text.Json
+@inject AuthState AuthState
+@inject NavigationManager Navigation
+@inject HttpClient Http
+@inject IJSRuntime JS
+
+<PageTitle>Partners</PageTitle>
+
+<!-- Header -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h4 class="fw-bold mb-0">
+            <i class="fa-solid fa-users me-2"></i> Partners
+        </h4>
+        <small class="text-muted">Manage parter records</small>
+    </div>
+
+    <button class="btn text-white" style="background-color:#CD7F32" @onclick="ShowAddModal">
+        <i class="fa-solid fa-plus me-2"></i> Add Partner
+    </button>
+</div>
+
+<!-- Card -->
+<div class="card shadow-sm p-3">
+
+    <!-- Search -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <input type="text"
+               class="form-control w-25"
+               placeholder="Search by company name..."
+               @bind="searchText"
+               @bind:event="oninput" />
+    </div>
+
+    <!-- Loading -->
+    @if (isLoading)
+    {
+        <div class="text-center mt-3">
+            <div class="spinner-border text-secondary"></div>
+            <p class="mt-2">Loading sponsor...</p>
+        </div>
+    }
+    else if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <!-- Error -->
+        <div class="alert alert-danger">
+            @errorMessage
+        </div>
+    }
+    else if (partners == null)
+    {
+        <!-- Empty -->
+        <div class="text-center text-muted py-4">
+            No partner found.
+        </div>
+    }
+    else
+    {
+        <!-- Table -->
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Friendly Name</th>
+                        <th>Email</th>
+                        <th>Name</th>
+                        <th>Industry</th>
+
+                        <th></th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @if (partners != null && partners.Any())
+                    {
+                        @foreach (var partner in partners)
+                        {
+                            <tr>
+                                <td>
+                                    @partner.FriendlyName<br />
+                                    <small class="text-muted">@partner.FriendlyName</small>
+                                </td>
+                                <td>
+                                    <strong>@partner.Email</strong><br />
+                                    <small class="text-muted">@partner.Email</small>
+                                </td>
+
+
+
+                                <td>@partner.PartnerName</td>
+                                <td>@partner.industry</td>
+
+
+
+
+                                <td class="text-end">
+                                    <div class="dropdown">
+                                        <button class="btn btn-sm btn-light dropdown-toggle"
+                                                data-bs-toggle="dropdown">
+                                            <i class="fa-solid fa-ellipsis"></i>
+                                        </button>
+
+                                        <ul class="dropdown-menu dropdown-menu-end">
+                                            @* <li>
+                                                <a class="dropdown-item">
+                                                    <i class="fa-solid fa-eye me-2"></i> View
+                                                </a>
+                                            </li> *@
+                                            <li>
+                                                <a class="dropdown-item" @onclick="() => ShowEditModal(partner)">
+                                                    <i class="fa-solid fa-pen me-2"></i> Edit
+                                                </a>
+                                            </li>
+                                            <li>
+                                                <a class="dropdown-item text-danger" @onclick="() => DeletePartner(partner)">
+                                                    <i class="fa-solid fa-trash me-2"></i> Delete
+                                                </a>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<!-- Add Sponsor Modal -->
+@if (showModal)
+{
+    <div class="modal fade show d-block" style="background-color: rgba(0,0,0,0.5);" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content shadow-lg border-0">
+                <div class="modal-header text-white" style="background-color:#CD7F32">
+                    <h5 class="modal-title"><i class="fa-solid fa-users me-2"></i> Add Partner</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="HideAddModal"></button>
+                </div>
+
+                <div class="modal-body">
+                    <EditForm Model="newPartner" OnValidSubmit="HandleAddPartner">
+                        <DataAnnotationsValidator />
+                        <ValidationSummary />
+
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Email</label>
+                                <InputText class="form-control" @bind-Value="newPartner.Email" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Friendly Name</label>
+                                <InputText class="form-control" @bind-Value="newPartner.FriendlyName" />
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label">Partner Name</label>
+                                <InputText class="form-control" @bind-Value="newPartner.PartnerName" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Industry</label>
+
+                                <InputSelect class="form-control" @bind-Value="newPartner.industry">
+                                    <option value="">-- Select Industry --</option>
+
+                                    @foreach (var item in Enum.GetValues<Industry>())
+                                    {
+                                        <option value="@item">@item</option>
+                                    }
+                                </InputSelect>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Password</label>
+                                <InputText class="form-control" @bind-Value="newPartner.NewPassword" />
+                            </div>
+                        </div>
+
+                        <div class="mt-4 d-flex justify-content-end">
+                            <button type="button" class="btn btn-secondary me-2" @onclick="HideAddModal">Cancel</button>
+                            <button type="submit" class="btn btn-primary">Save Sponsor</button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+
+
+@* edit modal *@
+@if (showEditModal)
+{
+    <div class="modal fade show d-block" style="background-color: rgba(0,0,0,0.5);" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content shadow-lg border-0">
+                <div class="modal-header text-white" style="background-color:#CD7F32">
+                    <h5 class="modal-title"><i class="fa-solid fa-pen me-2"></i> Edit Partner</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="HideEditModal"></button>
+                </div>
+
+                <div class="modal-body">
+                    <EditForm Model="editPartner" OnValidSubmit="() => UpdatePartner(editPartner)">
+                        <DataAnnotationsValidator />
+                        <ValidationSummary />
+
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Email</label>
+                                <InputText class="form-control" @bind-Value="editPartner.Email" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Friendly Name</label>
+                                <InputText class="form-control" @bind-Value="editPartner.FriendlyName" />
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label">Partner Name</label>
+                                <InputText class="form-control" @bind-Value="editPartner.PartnerName" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Industry</label>
+
+                                <InputSelect class="form-control" @bind-Value="editPartner.industry">
+                                    <option value="">-- Select Industry --</option>
+
+                                    @foreach (var item in Enum.GetValues<Industry>())
+                                    {
+                                        <option value="@item">@item</option>
+                                    }
+                                </InputSelect>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Password</label>
+                                <InputText class="form-control" @bind-Value="editPartner.NewPassword" />
+                            </div>
+
+                        </div>
+
+                        <div class="mt-4 d-flex justify-content-end">
+                            <button type="button" class="btn btn-secondary me-2" @onclick="HideEditModal">Cancel</button>
+                            <button type="submit" class="btn btn-primary">Update Sponsor</button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    List<PartnerModel> partners = new();
+    string errorMessage = string.Empty;
+    bool isLoading = true;
+
+    CancellationTokenSource? cts;
+    string searchText = "";
+
+    private bool showModal = false;
+
+    private PartnerModel newPartner = new PartnerModel();
+    private string _searchTerm = "";
+    List<PartnerModel> filteredPartners = new(); // << Add this
+
+    private bool showEditModal = false;
+    private PartnerModel editPartner = new PartnerModel();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadPartners();
+    }
+
+    private async Task LoadPartners()
+    {
+        try
+        {
+            var response = await Http.GetFromJsonAsync<ApiResponse>("GetAllAmalgamPartners");
+
+            if (response?.IsSuccess == true && response.Data != null)
+                partners = response.Data;
+            else
+                errorMessage = response?.ErrorMessage ?? "Failed to load partners.";
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    /// <summary>
+    /// Add sponsor
+    /// </summary>
+    private async Task HandleAddPartner()
+    {
+        try
+        {
+            var url = "CreateAmalgamPartner"; // make sure this matches backend
+
+            // If using injected HttpClient with token:
+            var response = await Http.PostAsJsonAsync(url, newPartner);
+
+            if (response.IsSuccessStatusCode)
+            {
+                Console.WriteLine("Partner added successfully");
+                // Optionally reload sponsors table
+                await LoadPartners();
+            }
+            else
+            {
+                var error = await response.Content.ReadAsStringAsync();
+                Console.WriteLine("Error adding partner: " + error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("Exception: " + ex.Message);
+        }
+    }
+
+    private void ShowAddModal()
+    {
+        newPartner = new PartnerModel(); // reset form
+        showModal = true;
+    }
+
+    private void HideAddModal()
+    {
+        showModal = false;
+    }
+
+    /// <summary>
+    /// delete
+    /// </summary>
+    private async Task DeletePartner(PartnerModel partner)
+    {
+        try
+        {
+            if (!await JS.InvokeAsync<bool>("confirm", $"Delete {partner.FriendlyName}?"))
+                return;
+
+            var url = $"DeleteAmalgamPartner?partnerName={Uri.EscapeDataString(partner.PartnerName)}&email={Uri.EscapeDataString(partner.Email)}";
+
+            Console.WriteLine($"Deleting: {partner.PartnerName} | {partner.Email}");
+
+            var response = await Http.DeleteAsync(url);
+            var content = await response.Content.ReadAsStringAsync();
+
+            Console.WriteLine($"Status: {response.StatusCode}");
+            Console.WriteLine($"Response: {content}");
+
+            if (response.IsSuccessStatusCode)
+            {
+                partners.Remove(partner);
+
+                filteredPartners = partners
+                    .Where(s => string.IsNullOrEmpty(_searchTerm) ||
+                                s.FriendlyName.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+
+                StateHasChanged();
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("Exception deleting partner: " + ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// edit
+    /// </summary>
+    private async Task UpdatePartner(PartnerModel partner)
+    {
+        try
+        {
+         
+            var requestBody = new
+            {
+                id = partner.Email, 
+                email = partner.Email,
+                partnerName = partner.PartnerName,
+                friendlyName = partner.FriendlyName,
+                //passwordHash = "AQAAAAEAACcQAAAAEFakeHashedPassword246810==", 
+                newPassword = partner.NewPassword,
+                industry = partner.industry.ToString() 
+            };
+
+            var response = await Http.PostAsJsonAsync("CreateAmalgamPartner", requestBody);
+
+            var responseContent = await response.Content.ReadAsStringAsync();
+
+            if (response.IsSuccessStatusCode)
+            {
+                Console.WriteLine("Partner updated successfully");
+
+                showEditModal = false;
+
+                // ✅ Update local list
+                var existing = partners.FirstOrDefault(s => s.Id == partner.Id);
+                if (existing != null)
+                {
+                    int index = partners.IndexOf(existing);
+                    partners[index] = partner;
+                }
+
+                // ✅ Refresh filtered list
+                filteredPartners = partners
+                    .Where(s => string.IsNullOrEmpty(_searchTerm) ||
+                                s.FriendlyName.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+
+                StateHasChanged();
+            }
+            else
+            {
+                Console.WriteLine("Error updating partner: " + responseContent);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("Exception updating partner: " + ex.Message);
+        }
+    }
+
+    private void ShowEditModal(PartnerModel partner)
+    {
+        editPartner = new PartnerModel
+        {
+            Id = partner.Id,
+            Email = partner.Email,
+            FriendlyName = partner.FriendlyName,
+            PartnerName = partner.PartnerName,
+            NewPassword = partner.NewPassword,
+            industry = partner.industry
+
+        };
+        showEditModal = true;
+
+        StateHasChanged(); //ensure updated value is shown
+    }
+
+    private void HideEditModal()
+    {
+        showEditModal = false;
+    }
+
+    // Models
+    public class ApiResponse
+    {
+        public bool IsSuccess { get; set; }
+        public string? ErrorMessage { get; set; }
+        public List<PartnerModel>? Data { get; set; } // ✅ LIST
+    }
+
+    public class PartnerModel
+    {
+        public string? Id { get; set; }
+        public string? Email { get; set; }
+        public string? PartnerName { get; set; }
+        public string? FriendlyName { get; set; }
+        public string? NewPassword { get; set; }
+        public Industry? industry { get; set; }
+    }
+
+    public enum Industry
+    {
+        Auto = 0,
+        Pharma = 1,
+        Food = 2,
+        Retail = 3
+    }
+}
