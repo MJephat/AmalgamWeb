@@ -29,7 +29,7 @@
         <input type="text"
                class="form-control w-25"
                placeholder="Search by company name..."
-               @bind="searchText"
+               @bind="searchText" 
                @bind:event="oninput" />
     </div>
 
@@ -269,6 +269,12 @@
 
     protected override async Task OnInitializedAsync()
     {
+        if (!AuthState.IsLoggedIn)
+        {
+            Navigation.NavigateTo("/", true);
+            return;
+        }
+
         await LoadPartners();
     }
 

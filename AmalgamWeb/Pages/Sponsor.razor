@@ -243,6 +243,11 @@
 
     protected override async Task OnInitializedAsync()
     {
+        if (!AuthState.IsLoggedIn)
+        {
+            Navigation.NavigateTo("/", true);
+            return;
+        }
         await LoadSponsors();
     }
 
