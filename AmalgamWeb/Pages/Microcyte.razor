@@ -1,0 +1,608 @@
+﻿@page "/microcyte"
+@using System.Net.Http.Json
+@inject HttpClient Http
+@inject IJSRuntime JS
+@using System.Text.Json;
+@using System.Text.Json.Serialization;
+
+<h3 class="fw-bold">microcyte Wafers</h3>
+
+<div class="container py-4">
+
+    <!-- HEADER -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+
+        <div>
+            <h4 class="mb-0">Microcyte Wafers</h4>
+            <small class="text-muted">Manage Poster Wafers</small>
+        </div>
+
+        <div class="d-flex gap-2">
+
+            <select class="form-select"
+                    style="width:200px"
+                    @onchange="OnCategoryChanged">
+
+                @foreach (var cat in Enum.GetValues<WaferCategory>())
+                {
+                    <option value="@cat" selected="@(cat == selectedCategory)">
+                        @cat
+                    </option>
+                }
+
+            </select>
+
+            <button class="btn btn-primary"
+                    data-bs-toggle="modal"
+                    data-bs-target="#waferModal">
+                + Add Microcyte
+            </button>
+
+        </div>
+    </div>
+
+    <!-- WAFERS -->
+    <div class="row">
+
+        @if (isLoading)
+        {
+            <p>Loading wafers...</p>
+        }
+        else if (!wafers.Any())
+        {
+            <p>No wafers found.</p>
+        }
+        else
+        {
+            @foreach (var wafer in wafers)
+            {
+                <div class="col-md-4 mb-3">
+                    <div class="card shadow-sm h-100"
+                         style="cursor:pointer"
+                         @onclick="() => LoadSummary(wafer)">
+
+                        <img src="@wafer.ImageUrl"
+                             class="card-img-top"
+                             style="height:200px; object-fit:cover" />
+
+                        <div class="card-body">
+                            <h6 class="fw-bold" ">@wafer.WaferName</h6>
+                            <p class="text-muted">@wafer.WaferDetails</p>
+
+                            <a href="@wafer.WaferTargetUrl"
+                               target="_blank"
+                               class="text-decoration-none text-primary">
+                                @wafer.WaferTargetUrl
+                            </a>
+                            <div class="d-flex justify-content-between mt-3">
+                                <small class="text-muted">
+                                    Company:@wafer.CompanyId
+                                </small>
+                            </div>
+                            
+
+
+                            <div class="d-flex justify-content-between mt-3">
+                                <div class="text-muted small"
+                                     style="cursor:pointer">
+                                    <small class="text-muted">
+                                        Points: @wafer.WaferPoints Points
+                                    </small>
+                                </div>
+
+                                <div class="d-flex gap-2">
+                                    <button class="btn btn-sm btn-outline-brown"
+                                            style="border-color:saddlebrown"
+                                            data-bs-toggle="modal"
+                                            @* data-bs-target="#createEventModal" *@
+                                            @* @onclick="() => EditEvent(item)" *@>
+                                        <i class="fa-solid fa-pen"></i>
+                                    </button>
+
+                                    <button class="btn btn-sm btn-outline-danger"
+                                            @onclick:stopPropagation="true"
+                                            @onclick="() => DeleteWafer(wafer)">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+
+    </div>
+
+</div>
+
+<hr />
+
+<!-- SUMMARY -->
+@if (summary != null)
+{
+    <div class="card p-3 mb-3 shadow-sm">
+        <table class="table table-bordered text-center">
+            <thead class="table-light">
+                <tr>
+                    <th>Views</th>
+                    <th>Devices</th>
+                    <th>Likes</th>
+                    <th>Engagement (%)</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>@summary.TotalViews</td>
+                    <td>@summary.UniqueDevices</td>
+                    <td>@summary.TotalLikes</td>
+                    <td>@summary.EngagementRate</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card p-3 shadow-sm">
+        <div class="row g-3">
+            <div class="col-12 col-md-6">
+                <canvas id="waferChart" style="height:300px;"></canvas>
+            </div>
+            <div class="col-12 col-md-6">
+                <canvas id="waferLineChart" style="height:300px;"></canvas>
+            </div>
+        </div>
+    </div>
+}
+
+
+@* wafer Modal *@
+<div class="modal fade" id="waferModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+
+            <!-- HEADER -->
+            <div class="modal-header">
+                <h5 class="modal-title">Create Poster Wafer</h5>
+                <button type="button"
+                        class="btn-close"
+                        data-bs-dismiss="modal">
+                </button>
+            </div>
+
+            <!-- BODY -->
+            <div class="modal-body">
+                <EditForm Model="newWafer" OnValidSubmit="SaveWafer">
+                    <DataAnnotationsValidator />
+
+                    <div class="row g-3">
+
+                        <div class="col-md-6">
+                            <label>Category</label>
+
+                            <select class="form-select" @bind="newWafer.WaferCategory">
+                                @foreach (var cat in Enum.GetValues<WaferCategory>())
+                                {
+                                    <option value="@cat">@cat</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label>Company</label>
+                            <input class="form-control" @bind="newWafer.CompanyId" />
+                        </div>
+
+                        <div class="mb-6">
+                            <label>Name</label>
+                            <input class="form-control" @bind="newWafer.WaferName" required />
+                        </div>
+
+                        <div class="mb-6">
+                            <label>Url</label>
+                            <input class="form-control" @bind="newWafer.WaferTargetUrl" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label>Details</label>
+                            <textarea class="form-control" rows="4" @bind="newWafer.WaferDetails">
+                            </textarea>
+                        </div>
+
+                        <div class="mb-3">
+                            <label>Upload Image</label>
+                            <InputFile OnChange="HandleFileSelected" />
+                        </div>
+
+                        @if (imagePreview != null)
+                        {
+                            <img src="@imagePreview" style="max-height:200px" />
+                        }
+
+                        <div class="col-md-6">
+                            <label>Live Days</label>
+                            <input type="number" class="form-control" @bind="newWafer.WaferLiveDays" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label>Activation Date</label>
+                            <input type="datetime-local" class="form-control" @bind="newWafer.WaferLastDateOfActivation" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label>Inactivation Date</label>
+                            <input type="datetime-local" class="form-control" @bind="newWafer.WaferLastDateOfInActivation" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label>Points</label>
+                            <input type="number" class="form-control" @bind="newWafer.WaferPoints" />
+                        </div>
+
+                        <div class="col-md-12 form-check">
+                            <input type="checkbox" class="form-check-input" @bind="newWafer.WaferIsActivated" />
+                            <label class="form-check-label">
+                                Is Active
+                            </label>
+                        </div>
+                    </div>
+
+
+                    <hr />
+
+                    <button class="btn btn-success w-100" type="submit">
+                        Save Wafer
+                    </button>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+
+    private List<Wafer> wafers = new();
+    private WaferSummary? summary;
+    const string Container = "sskdevtests";
+
+    IBrowserFile selectedFile;
+    string? imagePreview;
+    string? returnedBlobName;
+
+    private WaferCategory selectedCategory = WaferCategory.Retail;
+    private bool isLoading = false;
+    private bool shouldRenderChart = false;
+
+    private string summaryCategory = "Microcyte";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadWafers();
+    }
+
+    // =========================
+    // LOAD WAFERS
+    // =========================
+    private async Task LoadWafers()
+    {
+        try
+        {
+            isLoading = true;
+            wafers.Clear();
+
+            var url = $"GetActiveMicrocyteWafers?category={selectedCategory}";
+
+            var stream = await Http.GetStreamAsync(url);
+
+            var response = await JsonSerializer.DeserializeAsync<ApiResponse<Wafer>>(
+                stream,
+                new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true,
+                    Converters = { new JsonStringEnumConverter() }
+                });
+
+            if (response?.IsSuccess == true)
+            {
+                wafers = response.Data;
+
+                foreach (var item in wafers)
+                {
+                    item.ImageUrl = await GetImageUrl(item);
+                }
+            }
+            else
+            {
+                wafers = new List<Wafer>();
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error: {ex.Message}");
+        }
+        finally
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    // =========================
+    // CATEGORY CHANGE
+    // =========================
+    private async Task OnCategoryChanged(ChangeEventArgs e)
+    {
+        if (Enum.TryParse<WaferCategory>(e.Value?.ToString(), out var cat))
+        {
+            selectedCategory = cat;
+        }
+
+        summary = null;
+        await LoadWafers();
+    }
+
+    // =========================
+    // LOAD SUMMARY
+    // =========================
+    private async Task LoadSummary(Wafer wafer)
+    {
+        try
+        {
+            var url =
+                $"https://aura-amassk-backend-fxcah5dkbpexc2gn.southafricanorth-01.azurewebsites.net/api/GetWaferSummary?waferId={wafer.WaferId}&category={summaryCategory}";
+
+            // summary = await Http.GetFromJsonAsync<WaferSummary>(url);
+            var stream = await Http.GetStreamAsync(url);
+
+            summary = await JsonSerializer.DeserializeAsync<WaferSummary>(
+                stream,
+                new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true
+                });
+
+            shouldRenderChart = true;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Summary error: {ex.Message}");
+        }
+    }
+
+    // =========================
+    // CHART RENDER
+    // =========================
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (shouldRenderChart && summary != null)
+        {
+            shouldRenderChart = false;
+            await JS.InvokeVoidAsync("renderWaferChart", summary);
+            await JS.InvokeVoidAsync("renderWaferLineChart", summary);
+        }
+    }
+
+    // =========================
+    // IMAGE URL
+    // =========================
+    // public string GetImageUrl(Wafer wafer)
+    // {
+    //     if (string.IsNullOrEmpty(wafer.WaferBlobName))
+    //         return "images/no-image.png";
+
+    //     return $"GetImageByBlobName?containerName={wafer.WaferContainerName}$blobName={wafer.WaferBlobName}";
+    // }
+
+    async Task<string> GetImageUrl(Wafer wafer)
+    {
+        if (string.IsNullOrEmpty(wafer.WaferBlobName))
+            return "images/no-image.png";
+
+        try
+        {
+            var response = await Http.GetAsync(
+                $"GetImageByBlobName?containerName={wafer.WaferContainerName}&blobName={wafer.WaferBlobName}");
+
+            if (!response.IsSuccessStatusCode)
+                return "images/no-image.png";
+
+            var result = await response.Content.ReadFromJsonAsync<SasResponse>();
+
+            return result?.Data ?? "images/no-image.png";
+        }
+        catch
+        {
+            return "images/no-image.png";
+        }
+    }
+
+    // =========================
+    // HANDLE IMAGE SELECTIONS
+    // =========================
+    async Task HandleFileSelected(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (file == null) return;
+
+
+        try
+        {
+            var content = new MultipartFormDataContent();
+            var stream = file.OpenReadStream(10 * 1024 * 1024);
+            var fileContent = new StreamContent(stream);
+            fileContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(file.ContentType);
+
+            var blobName = file.Name;
+
+            content.Add(fileContent, "image", blobName);
+
+            var uploadUrl = $"UploadImage?blobName={Uri.EscapeDataString(blobName)}&containerName={Container}";
+
+            var response = await Http.PostAsync(uploadUrl, content);
+
+            response.EnsureSuccessStatusCode();
+
+            var result = await response.Content.ReadFromJsonAsync<UploadBlobResponseDTO>();
+
+            // ✅ IMPORTANT: save returned blob name
+            returnedBlobName = result?.BlobName;
+
+            // also assign to wafer
+            newWafer.WaferBlobName = returnedBlobName;
+
+            // preview
+            using var ms = new MemoryStream();
+            await file.OpenReadStream().CopyToAsync(ms);
+
+            imagePreview = $"data:{file.ContentType};base64, {Convert.ToBase64String(ms.ToArray())} ";
+        }
+
+        catch (Exception ex)
+        {
+
+            Console.WriteLine(ex.Message);
+        }
+    }
+    //new wafer
+    private Wafer newWafer = new()
+    {
+        WaferContainerName = "sskdevtests",
+        WaferIsActivated = true,
+        WaferCategory = WaferCategory.Retail //default
+    };
+
+
+
+    // =========================
+    // SAVING THE WAFER
+    // =========================
+    private async Task SaveWafer()
+    {
+        var payload = new
+        {
+            id = "",
+            waferId = "",
+            WaferName = newWafer.WaferName,
+            waferDetails = newWafer.WaferDetails,
+            waferCategory = newWafer.WaferCategory.ToString(),
+            companyId = newWafer.CompanyId,
+            waferBlobName = returnedBlobName,
+            waferContainerName = "sskdevtests",
+            waferIsActivated = newWafer.WaferIsActivated,
+            waferTargetUrl = newWafer.WaferTargetUrl,
+            waferLiveDays = newWafer.WaferLiveDays,
+            waferPoints = newWafer.WaferPoints,
+            waferLastDateOfActivation = newWafer.WaferLastDateOfActivation,
+            waferLastDateOfInActivation = newWafer.WaferLastDateOfInActivation
+        };
+
+        var response = await Http.PostAsJsonAsync(
+            "https://aura-amassk-backend-fxcah5dkbpexc2gn.southafricanorth-01.azurewebsites.net/api/UpsertMicrocyteWafer",
+            payload);
+
+        if (response.IsSuccessStatusCode)
+        {
+            await LoadWafers();
+
+            // reset everything
+            newWafer = new Wafer
+            {
+                WaferContainerName = "sskdevtests",
+                WaferIsActivated = true,
+                WaferCategory = WaferCategory.Pharma //default
+            };
+
+            imagePreview = null;
+            returnedBlobName = null;
+
+            await JS.InvokeVoidAsync("closeModal", "waferModal");
+        }
+    }
+
+    // =========================
+    // DELETE
+    // =========================
+    private async Task DeleteWafer(Wafer wafer)
+    {
+        try
+        {
+            var url = $"DeleteMicrocyteWafer?category={wafer.WaferCategory}&waferId={wafer.WaferId}";
+
+            var request = new HttpRequestMessage(HttpMethod.Delete, url);
+
+            var response = await Http.SendAsync(request);
+
+            if (response.IsSuccessStatusCode)
+            {
+                Console.WriteLine("Deleted successfully");
+
+                // Refresh list
+                await LoadWafers();
+            }
+            else
+            {
+                var error = await response.Content.ReadAsStringAsync();
+                Console.WriteLine($"Delete failed: {error}");
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error deleting wafer: {ex.Message}");
+        }
+    }
+    // =========================
+    // MODELS
+    // =========================
+
+    public enum WaferCategory
+    {
+        Pharma, Automotive, Retail, Furniture, Food,
+        Hospitality, Holiday, RealEstate, Education, Fashion
+    }
+
+    public class ApiResponse<T>
+    {
+        public bool IsSuccess { get; set; }
+        public string? ErrorMessage { get; set; }
+        public List<T> Data { get; set; } = new();
+    }
+
+    public class Wafer
+    {
+        public string Id { get; set; }
+        public string WaferId { get; set; }
+        public string WaferName { get; set; }
+        public string WaferDetails { get; set; }
+        public WaferCategory WaferCategory { get; set; }
+        public string CompanyId { get; set; }
+        public string WaferBlobName { get; set; }
+        public string WaferContainerName { get; set; }
+        public string WaferTargetUrl { get; set; }
+        public bool WaferIsActivated { get; set; }
+        public int WaferLiveDays { get; set; }
+        public DateTime WaferLastDateOfActivation { get; set; }
+        public DateTime WaferLastDateOfInActivation { get; set; }
+        public int WaferPoints { get; set; }
+        public string ImageUrl { get; set; }
+    }
+
+    public class WaferSummary
+    {
+        public int TotalViews { get; set; }
+        public int UniqueDevices { get; set; }
+        public int TotalLikes { get; set; }
+        public double EngagementRate { get; set; }
+    }
+    public class SasResponse
+    {
+        public bool IsSuccess { get; set; }
+        public string ErrorMessage { get; set; }
+        public string Data { get; set; }
+    }
+
+    public class UploadBlobResponseDTO
+    {
+        public string Message { get; set; }
+        public string ContainerName { get; set; }
+        public string BlobName { get; set; }
+    }
+}
